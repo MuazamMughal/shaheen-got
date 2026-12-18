@@ -100,11 +100,12 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Build production assets
-        run: npm ci && npm run build
-
+      # PHP packages first: the asset build imports Ziggy from vendor/.
       - name: Install PHP dependencies (no dev)
         run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+
+      - name: Build production assets
+        run: npm ci && npm run build
 
       - name: Set up SSH
         env:
