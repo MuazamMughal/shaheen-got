@@ -29,7 +29,7 @@ class AgentController extends Controller
         $agents = User::ofType(UserType::Agent)
             ->with('agency')
             ->where('status', $status)
-            ->when($request->query('search'), function ($q, $search) {
+            ->when($this->textQuery($request, 'search'), function ($q, $search) {
                 $q->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%")

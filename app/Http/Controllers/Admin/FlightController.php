@@ -35,7 +35,7 @@ class FlightController extends Controller
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($filters['from'] ?? null, fn ($q, $v) => $q->whereDate('departure_date', '>=', $v))
             ->when($filters['to'] ?? null, fn ($q, $v) => $q->whereDate('departure_date', '<=', $v))
-            ->when($filters['search'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q
+            ->when($this->textQuery($request, 'search'), fn ($q, $v) => $q->where(fn ($q) => $q
                 ->where('flight_code', 'like', "%{$v}%")->orWhere('pnr', 'like', "%{$v}%")))
             // Past flights are hidden by default to keep the list focused.
             ->when(! ($filters['past'] ?? false) && empty($filters['from']), fn ($q) => $q->upcoming())

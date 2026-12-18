@@ -25,7 +25,7 @@ class StaffController extends Controller
 
         $staff = User::ofType(UserType::Staff)
             ->with('roles:id,name')
-            ->when($request->query('search'), function ($q, $search) {
+            ->when($this->textQuery($request, 'search'), function ($q, $search) {
                 $q->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%"));

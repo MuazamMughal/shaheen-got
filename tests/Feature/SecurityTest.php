@@ -69,4 +69,16 @@ class SecurityTest extends TestCase
         $staff = User::factory()->staff()->create();
         $this->actingAs($staff)->get('/admin/roles')->assertForbidden()->assertInertia(fn ($p) => $p->component('Error'));
     }
+
+    public function test_hand_edited_list_filters_do_not_crash(): void
+    {
+        $this->seed(PermissionSeeder::class);
+        $admin = User::factory()->superAdmin()->create();
+        $agent = User::factory()->agent()->create();
+
+        foreach (['/admin/bookings', '/admin/flights', '/admin/agents', '/admin/staff'] as $path) {
+            $this->actingAs($admin)->get("{$path}?search[]=x&status[]=x")->assertOk();
+        }
+        $this->actingAs($agent)->get('/agent/bookings?search[]=x&status[]=x')->assertOk();
+    }
 }

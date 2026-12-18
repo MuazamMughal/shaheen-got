@@ -23,11 +23,11 @@ trait RendersBookings
 
     protected function applyBookingFilters(Builder $query, Request $request, bool $withStatus = true): Builder
     {
-        $status = $withStatus ? $request->query('status') : null;
+        $status = $withStatus ? $this->textQuery($request, 'status') : null;
 
         return $query
             ->when($status && BookingStatus::tryFrom($status), fn ($q) => $q->where('status', $status))
-            ->when($request->query('search'), function ($q, $s) {
+            ->when($this->textQuery($request, 'search'), function ($q, $s) {
                 $q->where(fn ($q) => $q
                     ->where('booking_no', 'like', "%{$s}%")
                     ->orWhere('booker_name', 'like', "%{$s}%")
