@@ -297,14 +297,12 @@ shaheen-GOT/
 
 ## 10. Hostinger deployment
 
-1. Build assets locally or in CI: `npm run build`. Hostinger shared hosting usually has no Node.
-2. Upload the code via Git (hPanel Git deploy) or SSH. Run `composer install --no-dev -o`.
-3. Point the domain's document root to `/public`. If that is not possible, keep the app in `~/shaheen-app` and put only the `public/` contents in `public_html` with adjusted `index.php` paths.
-4. Set up `.env` (DB, SMTP from Hostinger email, `APP_ENV=production`, `QUEUE_CONNECTION=database`).
-5. `php artisan migrate --force && php artisan storage:link && php artisan optimize`
-6. **Cron (every minute):**
-   `* * * * * cd ~/shaheen-app && php artisan schedule:run >> /dev/null 2>&1`
-   The scheduler runs `queue:work --stop-when-empty` each minute (sends mail), plus the flight-departed job.
+Live on Hostinger Premium shared hosting at https://portal.shaheengroupoftravels.com. The full, current guide is [deploy/README.md](../deploy/README.md). In short:
+
+1. GitHub Actions tests every push. On `main` it installs PHP packages, builds the assets (Hostinger has no Node), uploads with rsync over SSH and runs `deploy/remote-deploy.sh` (migrate, permissions, caches).
+2. The app lives outside the web root in `~/shaheen-portal`. The subdomain's folder is a symlink to its `public/`.
+3. `.env` exists only on the server (`APP_ENV=production`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, SMTP from Hostinger mail).
+4. Hostinger disables `exec`, `proc_open` and `symlink` in PHP, so `schedule:run` and `storage:link` don't work there. **Cron runs each scheduled task directly**: `queue:work --stop-when-empty` every minute (sends mail), `flights:mark-departed` at 00:05, and `activitylog:clean` weekly. The storage link is made with `ln -s`.
 
 ---
 

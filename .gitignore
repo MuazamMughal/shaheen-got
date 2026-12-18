@@ -23,8 +23,3 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /deploy/releases
-
-# Local tooling / notes (not part of the app)
-/.claude
-CLAUDE.md
-/docs/PROMPTS.md

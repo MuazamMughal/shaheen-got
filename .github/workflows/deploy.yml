@@ -138,7 +138,6 @@ jobs:
             --exclude '/docker/' --exclude '/docker-compose.yml' --exclude '/deploy/releases/' \
             --exclude '/.env' --exclude '/.env.backup' --exclude '/storage/' \
             --exclude '/public/storage' --exclude '/public/hot' --exclude '/bootstrap/cache/*.php' \
-            --exclude '/.claude/' --exclude '/CLAUDE.md' --exclude '/docs/PROMPTS.md' \
             ./ "deploy-target:$DEPLOY_PATH/"
 
       - name: Finish on the server (migrate, cache, maintenance off)

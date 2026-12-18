@@ -2,9 +2,9 @@
 
 Laravel 12 · Inertia.js · Vue 3 · Tailwind CSS v4 · MySQL 8
 
+- **Live:** https://portal.shaheengroupoftravels.com (the public website, https://shaheengroupoftravels.com, is a separate repo)
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Deploying to Hostinger: [deploy/README.md](deploy/README.md)**
-- **Automatic deploys:** pushing to `main` runs the tests and deploys to Hostinger (`.github/workflows/deploy.yml`, setup in [deploy/README.md](deploy/README.md#automatic-deploys-github-actions))
+- **Hosting and deploys: [deploy/README.md](deploy/README.md)**. Pushing to `main` runs the tests and deploys to Hostinger (`.github/workflows/deploy.yml`). `git push` sends to both GitHub repos (`serviceshaheengroupoftravels-prog/portal-shaheen-got`, which deploys, and `MuazamMughal/shaheen-got`, a mirror).
 
 ## Local development (Docker)
 
@@ -28,7 +28,7 @@ docker compose exec app php artisan storage:link
 | MySQL (from host) | `127.0.0.1:3307` |
 
 The `worker` container runs the scheduler and queue — the local stand-in for the
-Hostinger cron job. All emails are queued, so **restart it after changing PHP code**:
+Hostinger cron jobs (on Hostinger the scheduler can't run, so cron calls each task directly; see [deploy/README.md](deploy/README.md#cron-jobs-hpanel--advanced--cron-jobs--custom)). All emails are queued, so **restart it after changing PHP code**:
 
 ```bash
 docker compose restart worker
