@@ -21,16 +21,22 @@ echo "→ Making sure storage folders exist"
 mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
          storage/framework/views storage/logs bootstrap/cache
 
-echo "→ Clearing old caches"
-"$PHP" artisan optimize:clear
+# Only the file-based config cache first: the app cache lives in the database,
+# and on a first deploy its table doesn't exist until migrate has run.
+echo "→ Clearing the config cache"
+"$PHP" artisan config:clear
 
 echo "→ Migrating the database"
 "$PHP" artisan migrate --force
 
+echo "→ Clearing old caches"
+"$PHP" artisan optimize:clear
+
 echo "→ Adding any new permissions"
 "$PHP" artisan db:seed --class=PermissionSeeder --force
 
-[ -L public/storage ] || "$PHP" artisan storage:link
+# Hostinger disables exec(), which `artisan storage:link` may need, so link by hand.
+[ -L public/storage ] || ln -s "$(pwd)/storage/app/public" public/storage
 
 if [ -n "${PUBLIC_HTML_PATH:-}" ]; then
     echo "→ Option B: copying public/ to $PUBLIC_HTML_PATH"
