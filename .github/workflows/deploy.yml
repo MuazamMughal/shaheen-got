@@ -1,0 +1,148 @@
+# Test every push; deploy main to Hostinger when the tests pass.
+#
+# Setup (once): see deploy/README.md → "Automatic deploys (GitHub Actions)".
+# Needs these repository secrets:  SSH_HOST, SSH_PORT, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
+# and these repository variables: DEPLOY_PATH (e.g. /home/u123456789/shaheen-app)
+#                                 PUBLIC_HTML_PATH (only for option B, e.g. /home/u123456789/public_html)
+#                                 PHP_BIN (optional, if plain `php` on the server is not PHP 8.3)
+name: Test and deploy
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch: # "Run workflow" button on main: redeploys main without a new commit
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests and code style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, gd, zip, intl, bcmath, mbstring, exif
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Composer install
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Build assets
+        run: npm ci && npm run build
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Tests
+        run: php artisan test
+
+  deploy:
+    name: Deploy to Hostinger
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      PUBLIC_HTML_PATH: ${{ vars.PUBLIC_HTML_PATH }}
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check settings
+        run: |
+          missing=""
+          [ -n "$SSH_HOST" ] || missing="$missing SSH_HOST"
+          [ -n "$SSH_USER" ] || missing="$missing SSH_USER"
+          [ -n "$SSH_PRIVATE_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
+          [ -n "$SSH_KNOWN_HOSTS" ] || missing="$missing SSH_KNOWN_HOSTS"
+          [ -n "$DEPLOY_PATH" ] || missing="$missing DEPLOY_PATH(variable)"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub settings:$missing. See deploy/README.md."
+            exit 1
+          fi
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, intl, bcmath, mbstring, exif
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build production assets
+        run: npm ci && npm run build
+
+      - name: Install PHP dependencies (no dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port ${SSH_PORT:-22}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+          ssh deploy-target 'echo "Connected to $(hostname)"'
+
+      - name: Maintenance mode on
+        run: ssh deploy-target "cd '$DEPLOY_PATH' 2>/dev/null && [ -f vendor/autoload.php ] && $PHP_BIN artisan down --retry=15 || true"
+
+      - name: Upload code
+        # Never touches the server's .env, uploads (storage/) or cached files.
+        run: |
+          rsync -az --delete \
+            --exclude '/.git/' --exclude '/.github/' --exclude '/node_modules/' --exclude '/tests/' \
+            --exclude '/docker/' --exclude '/docker-compose.yml' --exclude '/deploy/releases/' \
+            --exclude '/.env' --exclude '/.env.backup' --exclude '/storage/' \
+            --exclude '/public/storage' --exclude '/public/hot' --exclude '/bootstrap/cache/*.php' \
+            --exclude '/.claude/' --exclude '/CLAUDE.md' --exclude '/docs/PROMPTS.md' \
+            ./ "deploy-target:$DEPLOY_PATH/"
+
+      - name: Finish on the server (migrate, cache, maintenance off)
+        run: ssh deploy-target "PUBLIC_HTML_PATH='$PUBLIC_HTML_PATH' PHP_BIN='$PHP_BIN' bash '$DEPLOY_PATH/deploy/remote-deploy.sh' '$DEPLOY_PATH'"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

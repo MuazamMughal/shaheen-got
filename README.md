@@ -4,6 +4,7 @@ Laravel 12 · Inertia.js · Vue 3 · Tailwind CSS v4 · MySQL 8
 
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Deploying to Hostinger: [deploy/README.md](deploy/README.md)**
+- **Automatic deploys:** pushing to `main` runs the tests and deploys to Hostinger (`.github/workflows/deploy.yml`, setup in [deploy/README.md](deploy/README.md#automatic-deploys-github-actions))
 
 ## Local development (Docker)
 

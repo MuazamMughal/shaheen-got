@@ -121,6 +121,54 @@ php artisan up
 
 With option B (`public_html`), copy `public/.` again as in step 5.
 
+## Automatic deploys (GitHub Actions)
+
+Once this is set up, `git push` to `main` deploys by itself:
+1. GitHub runs the tests and the code-style check (on every branch).
+2. If they pass on `main`, it builds the assets and PHP dependencies, puts the site in maintenance mode, uploads the code over SSH, and runs `deploy/remote-deploy.sh` on the server: migrate, add new permissions, cache, maintenance off.
+
+The workflow is `.github/workflows/deploy.yml`. It never touches the server's `.env`, uploads (`storage/`) or the cron. If a step fails, the site **stays in maintenance mode** and GitHub emails you; fix the cause and re-run the job, or run `php artisan up` over SSH.
+
+### Set it up (once)
+
+**1. Do the first-time setup by hand first:** steps 1 and 4–7 above (hosting, `.env`, domain root, seeding, cron). The pipeline only updates an app that is already set up.
+
+**2. Make a deploy key** on your computer. Leave the passphrase empty, because GitHub can't type one:
+
+```bash
+ssh-keygen -t ed25519 -C "github-deploy-shaheen" -f ~/.ssh/shaheen_deploy
+```
+
+**3. Allow that key on Hostinger:** hPanel → *Advanced → SSH Access* → *SSH keys* → add the contents of `~/.ssh/shaheen_deploy.pub` (the **.pub** file).
+
+**4. Get the server's fingerprint** (replace the port and host with the ones on the SSH Access page):
+
+```bash
+ssh-keyscan -p 65002 123.45.67.89
+```
+
+**5. Add the settings on GitHub:** repository → *Settings → Secrets and variables → Actions*.
+
+| Type | Name | Value |
+|---|---|---|
+| Secret | `SSH_HOST` | SSH IP or host from hPanel |
+| Secret | `SSH_PORT` | SSH port from hPanel (Hostinger usually uses `65002`) |
+| Secret | `SSH_USER` | SSH username, e.g. `u123456789` |
+| Secret | `SSH_PRIVATE_KEY` | Whole contents of `~/.ssh/shaheen_deploy` (the file **without** .pub) |
+| Secret | `SSH_KNOWN_HOSTS` | All the lines `ssh-keyscan` printed in step 4 |
+| Variable | `DEPLOY_PATH` | Full path of the app, e.g. `/home/u123456789/shaheen-app` (run `pwd` over SSH) |
+| Variable | `PUBLIC_HTML_PATH` | **Option B only:** e.g. `/home/u123456789/public_html`. Leave it out for option A |
+| Variable | `PHP_BIN` | Optional. Only if `php -v` over SSH is not 8.3, e.g. `/opt/alt/php83/usr/bin/php` |
+
+**6. Optional: approve each deploy.** After the first run, *Settings → Environments → production → Required reviewers* adds an "Approve" button before every deploy.
+
+### Everyday use
+
+- Push to `main` → tests → deploy, in about 3–5 minutes. Watch it under the repository's *Actions* tab.
+- Push to any other branch → tests only.
+- Redeploy without a new commit: *Actions → Test and deploy → Run workflow* on `main`.
+- Roll back: `git revert` the bad commit and push. Database migrations are **not** rolled back automatically.
+
 ## No SSH?
 
 1. Upload and extract the zip with *File Manager*, and edit `.env` there.
