@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
-import { PaintBrushIcon, BuildingStorefrontIcon, PhoneIcon, BellAlertIcon, EnvelopeIcon, XMarkIcon, ArrowPathIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline';
+import { PaintBrushIcon, BuildingStorefrontIcon, PhoneIcon, BellAlertIcon, EnvelopeIcon, XMarkIcon, ArrowPathIcon, PaperAirplaneIcon, DocumentTextIcon } from '@heroicons/vue/24/outline';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Button from '@/Components/ui/Button.vue';
 import Input from '@/Components/ui/Input.vue';
@@ -66,6 +66,7 @@ const { validate } = useValidation(form, {
     contact_email: [r.email(), r.max(255)],
     contact_address: [r.max(500)],
     admin_emails: [r.maxItems(10, 'You can add up to 10 notification emails.'), r.each(r.email(), (e) => `"${e}" is not a valid email address.`)],
+    voucher_terms: [r.max(2000)],
     low_seat_threshold: [r.required('Enter a number of seats.'), r.integer({ min: 0, max: 500 }, 'Enter a whole number from 0 to 500.')],
 });
 
@@ -174,6 +175,18 @@ const sendTest = () => validateTest() && testForm.post(route('admin.settings.tes
                     <Input v-model="form.contact_email" label="Public email" type="email" :error="form.errors.contact_email" />
                     <Input v-model="form.contact_address" label="Address" :error="form.errors.contact_address" />
                 </div>
+            </section>
+
+            <!-- Ticket -->
+            <section class="card p-6">
+                <div class="mb-5 flex items-center gap-3">
+                    <span class="grid size-9 place-items-center rounded-lg bg-secondary-50 text-secondary"><DocumentTextIcon class="size-5" /></span>
+                    <h2 class="font-semibold">Ticket PDF</h2>
+                </div>
+                <Textarea
+                    v-model="form.voucher_terms" label="Terms & conditions" :rows="4" :error="form.errors.voucher_terms"
+                    hint="Printed at the bottom of every ticket PDF, numbered. Write one term per line."
+                />
             </section>
 
             <!-- Notifications -->

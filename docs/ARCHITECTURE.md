@@ -128,7 +128,7 @@ Category (Umrah Groups, KSA Oneway, UAE, Muscat, UK, Bahrain, Kuwait, Qatar…)
 
 `seats_available = total_seats − seats_confirmed` (computed)
 
-**A return flight is one record (one leg)**, with no separate segments table. The fields match your admin form exactly.
+**A return flight is still one record, now with two legs** (decision D7, 2026-12-22). The departure_* / arrival_* / flight_code / baggage_type_id columns are the outbound leg, or the only leg of a one-way flight. Return sectors also fill `return_flight_code`, `return_departure_date/time`, `return_arrival_date/time`, `return_baggage_type_id` and `return_meal` (each leg has its own meal). Price, seats and PNR are shared by both legs. Trip length in days counts both the departure and the return day (`Flight::tripDays()`), and passports must be valid after the return arrival date (`Flight::lastTravelDate()`).
 
 **bookings**
 | Column | Notes |
@@ -332,6 +332,8 @@ Live on Hostinger Premium shared hosting at https://portal.shaheengroupoftravels
 | D4 | Hold time / expiry | None. Bookings stay pending until an admin acts |
 | D5 | Payment | Admin must **Approve Payment** before **Confirm Booking** is allowed |
 | D6 | WhatsApp | Agent booking screens have a WhatsApp button to the admin number with a prefilled booking message |
+| D7 | Return flights (2026-12-22, replaces D1) | Return flights have an **outbound and a return leg**, each with its own flight number, departure and arrival date and time, and bag type. Meal, prices, seats and PNR stay shared. Each leg has its own meal. The number of days is calculated, counting both ends (4 → 24 Dec = 21 days) |
+| D8 | Group number and ticket PDF (2026-12-22) | Every flight gets a fixed **group number** from the sector's initials and a running count per prefix (`LAHORE-JEDDAH-LAHORE` → `LJL-001`, `LJL-002`…), stored in `flights.group_no` (unique). It is set on create, never changes, and deleted numbers are not reused. It is the first column in the admin and agent lists and is printed on the ticket. The ticket PDF comes **with fare** or **without fare** (`?fare=0`); anyone who may not see prices always gets the version without fare. Ticket terms are edited in Settings (`voucher.terms`) |
 
 ## 13. Open questions
 

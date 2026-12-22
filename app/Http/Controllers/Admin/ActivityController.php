@@ -94,7 +94,7 @@ class ActivityController extends Controller
 
         return match (true) {
             $s instanceof Booking => $s->booking_no,
-            $s instanceof Flight => $s->flight_code.' · '.$s->departure_date?->format('d M Y'),
+            $s instanceof Flight => $s->flightCodes().' · '.$s->departure_date?->format('d M Y'),
             isset($s->agency_name) => $s->agency_name,
             isset($s->label) => $s->label,
             default => $s->name ?? '#'.$s->getKey(),

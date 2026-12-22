@@ -117,9 +117,9 @@ class BookingRequest extends FormRequest
                     $validator->errors()->add("passengers.$i.dob", "{$type->label()} must be {$type->ageRule()} on the travel date.");
                 }
 
-                // Passport must still be valid on the return / arrival date.
-                if (Carbon::parse($p['passport_expiry_date'])->lte($flight->arrival_date)) {
-                    $validator->errors()->add("passengers.$i.passport_expiry_date", 'Passport must be valid after '.$flight->arrival_date->format('d-m-Y').'.');
+                // Passport must still be valid after the last day of travel (the return arrival for return trips).
+                if (Carbon::parse($p['passport_expiry_date'])->lte($flight->lastTravelDate())) {
+                    $validator->errors()->add("passengers.$i.passport_expiry_date", 'Passport must be valid after '.$flight->lastTravelDate()->format('d-m-Y').'.');
                 }
             }
         }];

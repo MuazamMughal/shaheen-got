@@ -1,8 +1,28 @@
 @php
+    /*
+     * Ticket / booking voucher (dompdf). Layout: e-ticket header, booking info
+     * box, passenger table (fare column only when $showPrices), one block per
+     * flight leg, then terms. Prices never appear when $showPrices is false.
+     */
+    use Illuminate\Support\Carbon;
+
     $f = $booking->flight;
     $navy = $theme['secondary'];
     $gold = $theme['tertiary'];
-    $statusColors = ['pending' => '#B45309', 'payment_approved' => '#0369A1', 'confirmed' => '#047857', 'rejected' => '#BE123C', 'cancelled' => '#475569'];
+    $confirmed = $booking->status === \App\Enums\BookingStatus::Confirmed;
+    $legs = $f->legs();
+    $agency = $booking->agent?->agency;
+
+    $time12 = fn (?string $t) => $t ? Carbon::createFromFormat('H:i', substr($t, 0, 5))->format('h:i A') : '—';
+    $longDate = fn (?string $d) => $d ? Carbon::parse($d)->format('D d M Y') : '—';
+    $fareFor = fn ($p) => match ($p->pax_type->value) {
+        'child' => $booking->child_price,
+        'infant' => $booking->infant_price,
+        default => $booking->adult_price,
+    };
+    // One meal value per passenger row: "YES", "NO", or "YES / NO" when the legs differ.
+    $meals = array_unique(array_map(fn ($l) => $l['meal'] ? 'YES' : 'NO', $legs));
+    $mealText = implode(' / ', array_map(fn ($l) => $l['meal'] ? 'YES' : 'NO', count($meals) === 1 ? [$legs[0]] : $legs));
 @endphp
 <!DOCTYPE html>
 <html>
@@ -10,90 +30,172 @@
 <meta charset="utf-8">
 <title>{{ $booking->booking_no }}</title>
 <style>
-    @page { margin: 28px 32px; }
-    body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; }
-    .header { background: {{ $navy }}; color: #fff; padding: 16px 18px; border-radius: 8px; }
-    .header td { vertical-align: middle; }
-    .brand { color: {{ $gold }}; font-size: 18px; font-weight: bold; letter-spacing: 3px; }
-    .muted { color: #64748b; }
-    .small { font-size: 9px; }
-    h2 { font-size: 13px; color: {{ $navy }}; margin: 18px 0 6px; border-bottom: 2px solid {{ $gold }}; padding-bottom: 4px; }
+    @page { margin: 30px 34px 78px; }
+    body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #1e293b; }
     table { width: 100%; border-collapse: collapse; }
-    .grid td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; }
-    .grid td.label { color: #64748b; width: 22%; }
-    .pax th { background: {{ $navy }}; color: #fff; font-size: 9px; text-transform: uppercase; padding: 6px; text-align: left; }
-    .pax td { padding: 6px; border-bottom: 1px solid #e2e8f0; }
-    .pax tr:nth-child(even) td { background: #faf6ec; }
-    .badge { display: inline-block; padding: 3px 9px; border-radius: 10px; color: #fff; font-weight: bold; font-size: 10px; }
-    .total td { padding: 6px; }
-    .total .grand td { background: #faf6ec; font-weight: bold; font-size: 13px; color: {{ $navy }}; border-top: 2px solid {{ $gold }}; }
-    .footer { margin-top: 26px; font-size: 9px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+    .title { font-size: 19px; font-weight: bold; color: #0f172a; letter-spacing: .5px; }
+    .pnr { font-size: 12px; font-weight: bold; margin-top: 2px; }
+    .info { background: {{ $navy }}; color: #fff; border-radius: 8px; margin-top: 10px; }
+    .info td { padding: 2px 14px; font-size: 10.5px; }
+    .info .first td { padding-top: 12px; }
+    .info .last td { padding-bottom: 12px; }
+    .info .key { width: 45%; color: #e2e8f0; }
+    .info .strong { font-weight: bold; color: #fff; }
+    .pax { margin-top: 18px; }
+    .pax th { background: {{ $gold }}; color: {{ $navy }}; font-weight: bold; text-align: left; padding: 6px 8px; font-size: 10.5px; }
+    .pax td { padding: 5px 8px; border-bottom: 1px solid #334155; }
+    .pax .total td { border-bottom: none; font-weight: bold; }
+    .leg { margin-top: 18px; }
+    .leg-head { background: {{ $navy }}; color: #fff; font-size: 13px; font-weight: bold; padding: 7px 12px; border-radius: 8px 8px 0 0; }
+    .leg-head .route { color: {{ $gold }}; }
+    .leg-body th { text-align: left; font-size: 10.5px; padding: 7px 12px 2px; color: #0f172a; }
+    .leg-body td { vertical-align: top; padding: 2px 12px 9px; line-height: 1.45; }
+    .leg-body { border-bottom: 2px solid #475569; }
+    .plane { font-size: 26px; color: {{ $navy }}; text-align: center; vertical-align: middle !important; }
+    .muted { color: #64748b; }
+    .b { font-weight: bold; }
+    h3 { color: {{ $navy }}; font-size: 14px; margin: 22px 0 8px; }
+    .terms li { margin-bottom: 3px; text-transform: uppercase; font-size: 9.5px; }
+    /* Pinned to the bottom of every page, inside the bottom page margin. */
+    .footer { position: fixed; left: 0; right: 0; bottom: -52px; font-size: 9px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+    .footer td { padding: 0; }
+    .footer .brand { font-size: 10.5px; font-weight: bold; color: {{ $navy }}; }
 </style>
 </head>
 <body>
-    <table class="header">
+    {{-- Header: ticket title + PNR, airline logo on the right --}}
+    <table>
         <tr>
-            <td style="width: 60px;">@if($logo)<img src="{{ $logo }}" style="width: 52px; height: 52px; border-radius: 6px;">@endif</td>
-            <td>
-                <div class="brand">SHAHEEN</div>
-                <div style="font-size: 9px; letter-spacing: 2px; color: #cbd5e1;">GROUP OF TRAVELS</div>
+            <td style="vertical-align: bottom;">
+                <div class="title">{{ $confirmed ? 'ELECTRONIC TICKET' : 'BOOKING VOUCHER' }}</div>
+                <div class="pnr">PNR: {{ $showPnr ? ($f->pnr ?: 'TO BE ISSUED') : 'SHOWN AFTER CONFIRMATION' }}</div>
+                @unless ($confirmed)
+                    <div class="muted" style="margin-top: 2px;">Status: {{ strtoupper($booking->status->label()) }} · not a valid travel document yet</div>
+                @endunless
             </td>
-            <td style="text-align: right;">
-                <div style="font-size: 9px; color: #cbd5e1;">BOOKING</div>
-                <div style="font-size: 16px; font-weight: bold;">{{ $booking->booking_no }}</div>
-                <span class="badge" style="background: {{ $statusColors[$booking->status->value] ?? '#475569' }};">{{ strtoupper($booking->status->label()) }}</span>
+            <td style="text-align: right; vertical-align: bottom; width: 40%;">
+                @if ($airlineLogo)
+                    <img src="{{ $airlineLogo }}" style="max-height: 46px; max-width: 170px;">
+                @else
+                    <div style="font-size: 16px; font-weight: bold; color: {{ $navy }};">{{ $f->airline?->name }}</div>
+                @endif
             </td>
         </tr>
     </table>
 
-    <h2>Flight</h2>
-    <table class="grid">
-        <tr><td class="label">Sector</td><td><strong>{{ $f->sector?->name }}</strong> ({{ $f->category?->name }})</td><td class="label">Airline</td><td>{{ $f->airline?->name }}</td></tr>
-        <tr><td class="label">Flight</td><td>{{ $f->flight_code }}</td><td class="label">PNR</td><td><strong>{{ $showPnr ? ($f->pnr ?: '—') : 'Shown after confirmation' }}</strong></td></tr>
-        <tr><td class="label">Departure</td><td>{{ $f->departure_date->format('d M Y') }} · {{ substr($f->departure_time, 0, 5) }}</td><td class="label">Arrival / Return</td><td>{{ $f->arrival_date->format('d M Y') }} · {{ substr($f->arrival_time, 0, 5) }}</td></tr>
-        <tr><td class="label">Baggage</td><td>{{ $f->baggageType?->label }}</td><td class="label">Meal</td><td>{{ $f->meal ? 'Yes' : 'No' }}</td></tr>
+    {{-- Booking info --}}
+    <table class="info">
+        <tr class="first"><td class="key strong">Invoice #</td><td>{{ $booking->booking_no }}</td></tr>
+        <tr><td class="key strong">Group #</td><td>{{ $f->group_no }}</td></tr>
+        <tr><td class="key">Agency</td><td>{{ strtoupper($agency?->agency_name ?? $booking->agent?->name ?? '') }}</td></tr>
+        <tr><td class="key">Email</td><td>{{ $booking->agent?->email }}</td></tr>
+        <tr><td class="key">Contact</td><td>{{ $agency?->phone ?? $booking->agent?->phone }}</td></tr>
+        <tr class="last">
+            <td class="key">{{ $confirmed ? 'Ticketed at' : 'Booked at' }}</td>
+            <td>{{ ($confirmed ? ($booking->confirmed_at ?? $booking->created_at) : $booking->created_at)->format('d-M-Y H:i') }}</td>
+        </tr>
     </table>
 
-    <h2>Booking</h2>
-    <table class="grid">
-        <tr><td class="label">Agency</td><td>{{ $booking->agent?->agency?->agency_name ?? $booking->agent?->name }}</td><td class="label">Booked on</td><td>{{ $booking->created_at->format('d M Y, h:i A') }}</td></tr>
-        <tr><td class="label">Booker</td><td>{{ $booking->booker_name }}</td><td class="label">Phone</td><td>{{ $booking->booker_phone }}</td></tr>
-        <tr><td class="label">Passengers</td><td colspan="3">{{ $booking->adults }} adult(s){{ $booking->children ? ", {$booking->children} child(ren)" : '' }}{{ $booking->infants ? ", {$booking->infants} infant(s)" : '' }}</td></tr>
-    </table>
-
-    <h2>Passengers</h2>
+    {{-- Passengers --}}
     <table class="pax">
-        <thead><tr><th>#</th><th>Type</th><th>Name</th><th>Passport</th><th>Date of birth</th><th>Passport expiry</th></tr></thead>
-        <tbody>
-        @foreach ($booking->passengers as $i => $p)
+        <thead>
             <tr>
-                <td>{{ $i + 1 }}</td>
-                <td>{{ $p->pax_type->label() }}{{ $p->is_lead ? ' (Lead)' : '' }}</td>
-                <td><strong>{{ $p->title }} {{ $p->given_name }} {{ $p->surname }}</strong></td>
-                <td>{{ $p->passport_no }}</td>
-                <td>{{ $p->dob->format('d-m-Y') }}</td>
-                <td>{{ $p->passport_expiry_date->format('d-m-Y') }}</td>
+                <th style="width: 7%;">Sr #</th>
+                <th>Passenger Name</th>
+                <th>Passport</th>
+                <th>Meal</th>
+                @if ($showPrices)<th>Fare</th>@endif
+                <th>Status</th>
             </tr>
-        @endforeach
+        </thead>
+        <tbody>
+            @foreach ($booking->passengers as $i => $p)
+                <tr>
+                    <td>{{ $i + 1 }}</td>
+                    <td>{{ strtoupper("{$p->title} {$p->given_name} {$p->surname}") }}@if ($p->pax_type->value !== 'adult') <span class="muted">({{ $p->pax_type->label() }})</span>@endif</td>
+                    <td>{{ $p->passport_no }}</td>
+                    <td>{{ $mealText }}</td>
+                    @if ($showPrices)<td>PKR {{ number_format($fareFor($p)) }}/-</td>@endif
+                    <td>{{ strtoupper($booking->status->label()) }}</td>
+                </tr>
+            @endforeach
+            @if ($showPrices)
+                <tr class="total">
+                    <td colspan="3"></td>
+                    <td>TOTAL</td>
+                    <td>PKR {{ number_format($booking->total_price) }}/-</td>
+                    <td></td>
+                </tr>
+            @endif
         </tbody>
     </table>
 
-    @if ($showPrices)
-        <h2>Fare</h2>
-        <table class="total">
-            <tr><td>Adult × {{ $booking->adults }}</td><td style="text-align:right;">PKR {{ number_format($booking->adult_price * $booking->adults) }}</td></tr>
-            @if ($booking->children)<tr><td>Child × {{ $booking->children }}</td><td style="text-align:right;">PKR {{ number_format($booking->child_price * $booking->children) }}</td></tr>@endif
-            @if ($booking->infants)<tr><td>Infant × {{ $booking->infants }}</td><td style="text-align:right;">PKR {{ number_format($booking->infant_price * $booking->infants) }}</td></tr>@endif
-            <tr class="grand"><td>Total</td><td style="text-align:right;">PKR {{ number_format($booking->total_price) }}</td></tr>
-        </table>
+    {{-- One block per flight leg --}}
+    @foreach ($legs as $n => $leg)
+        <div class="leg">
+            <div class="leg-head">
+                Flight - {{ $n + 1 }}
+                @if ($leg['from']) <span class="route">{{ strtoupper($leg['from']) }} TO {{ strtoupper($leg['to']) }}</span>@endif
+            </div>
+            <table class="leg-body">
+                <tr>
+                    <th style="width: 30%;">AIRLINE NAME</th>
+                    <th style="width: 16%;">FLIGHT #</th>
+                    <th style="width: 20%;">DEPARTURE</th>
+                    <th style="width: 12%;"></th>
+                    <th>ARRIVAL</th>
+                </tr>
+                <tr>
+                    <td>{{ $f->airline?->name }}</td>
+                    <td>
+                        {{ $leg['flight_code'] }}<br>
+                        <span class="b">Baggage</span><br>{{ $leg['baggage'] }}<br>
+                        <span class="b">Meal</span> {{ $leg['meal'] ? 'YES' : 'NO' }}
+                    </td>
+                    <td>{{ $time12($leg['departure_time']) }}<br>{{ strtoupper($leg['from'] ?? '') }}<br>{{ $longDate($leg['departure_date']) }}</td>
+                    <td class="plane">&#9992;</td>
+                    <td>{{ $time12($leg['arrival_time']) }}<br>{{ strtoupper($leg['to'] ?? '') }}<br>{{ $longDate($leg['arrival_date']) }}</td>
+                </tr>
+            </table>
+        </div>
+    @endforeach
+
+    @if ($f->isReturn())
+        <p class="muted" style="margin-top: 8px;">Trip length: <span class="b">{{ $f->tripDays() }} days</span></p>
     @endif
 
+    @if (count($terms))
+        <h3>TERMS &amp; CONDITIONS:</h3>
+        <ol class="terms">
+            @foreach ($terms as $term)
+                <li>{{ $term }}</li>
+            @endforeach
+        </ol>
+    @endif
+
+    {{-- Footer: logo + branding on the left, generated date on the right --}}
     <div class="footer">
-        {{ $site['site']['name'] }}
-        @if ($site['contact']['phone']) · {{ $site['contact']['phone'] }} @endif
-        @if ($site['contact']['whatsapp']) · WhatsApp {{ $site['contact']['whatsapp'] }} @endif
-        @if ($site['contact']['email']) · {{ $site['contact']['email'] }} @endif
-        <br>Generated {{ now()->format('d M Y, h:i A') }}
+        <table>
+            <tr>
+                @if ($logo)
+                    <td style="width: 34px; vertical-align: middle;"><img src="{{ $logo }}" style="height: 28px; width: 28px;"></td>
+                @endif
+                <td style="vertical-align: middle;">
+                    <div class="brand">{{ $site['site']['name'] }}</div>
+                    @php
+                        $contact = array_filter([
+                            $site['contact']['phone'],
+                            $site['contact']['whatsapp'] ? 'WhatsApp '.$site['contact']['whatsapp'] : null,
+                            $site['contact']['email'],
+                        ]);
+                    @endphp
+                    @if ($contact)<div>{{ implode(' · ', $contact) }}</div>@endif
+                </td>
+                <td style="text-align: right; vertical-align: middle; white-space: nowrap;">
+                    Generated {{ now()->format('d M Y, h:i A') }}
+                </td>
+            </tr>
+        </table>
     </div>
 </body>
 </html>

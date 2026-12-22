@@ -42,6 +42,7 @@ class SettingsRequest extends FormRequest
             'admin_emails' => ['array', 'max:10'],
             'admin_emails.*' => ['email', 'max:255'],
             'low_seat_threshold' => ['required', 'integer', 'min:0', 'max:500'],
+            'voucher_terms' => ['nullable', 'string', 'max:2000'],
         ];
     }
 

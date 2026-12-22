@@ -1,4 +1,5 @@
 <script setup>
+import FlightLegs from '@/Components/flights/FlightLegs.vue';
 import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ArrowLeftIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
@@ -32,10 +33,11 @@ const action = ref(null);
             <section class="card grid gap-6 p-6 md:grid-cols-[1fr_320px] md:items-center">
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="font-display text-xl font-semibold">{{ flight.flight_code }}</h2>
+                        <h2 class="font-display text-xl font-semibold">{{ flight.group_no }} · {{ flight.flight_codes }}</h2>
                         <Badge :color="flight.status_color" dot>{{ flight.status_label }}</Badge>
                     </div>
-                    <p class="mt-1 text-sm text-slate-500">{{ flight.airline?.name }} · {{ flight.departure_date_label }} → {{ flight.arrival_date_label }} · {{ flight.departure_time }}–{{ flight.arrival_time }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ flight.airline?.name }}<template v-if="flight.trip_days"> · {{ flight.trip_days }} days</template></p>
+                    <FlightLegs :legs="flight.legs" class="mt-3" />
                     <p v-if="flight.pnr" class="mt-1 text-sm text-slate-500">PNR <strong class="text-slate-800">{{ flight.pnr }}</strong></p>
                     <Button v-if="can('flights.edit')" size="sm" variant="ghost" class="mt-3 -ml-3" :href="route('admin.flights.edit', flight.id)">Edit flight / add seats</Button>
                 </div>

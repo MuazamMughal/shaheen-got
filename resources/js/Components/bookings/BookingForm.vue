@@ -3,6 +3,7 @@
  * Booking form used by agents (create / edit) and admins (edit).
  * Counters drive the passenger rows; prices show a live breakdown.
  */
+import FlightLegs from '@/Components/flights/FlightLegs.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { MinusIcon, PlusIcon, UserGroupIcon, IdentificationIcon, PaperAirplaneIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
@@ -130,8 +131,8 @@ function collectErrors() {
         if (p.passport_issue_date && p.passport_issue_date > today()) e[k('passport_issue_date')] = 'Issue date can’t be in the future.';
 
         if (!p.passport_expiry_date) e[k('passport_expiry_date')] = 'Enter the passport expiry date.';
-        else if (props.flight.arrival_date && p.passport_expiry_date <= props.flight.arrival_date) {
-            e[k('passport_expiry_date')] = `Passport must be valid after ${props.flight.arrival_date_label.replace(/ /g, '')}.`;
+        else if (props.flight.last_travel_date && p.passport_expiry_date <= props.flight.last_travel_date) {
+            e[k('passport_expiry_date')] = `Passport must be valid after ${props.flight.last_travel_date_label}.`;
         }
     });
     return e;
@@ -186,13 +187,12 @@ const cellBad = 'border-rose-300 focus:border-rose-400 focus:ring-rose-100';
                         <p class="text-xs text-white/70">{{ flight.airline?.name }} · {{ flight.flight_codes?.join(' / ') }}</p>
                     </div>
                 </div>
-                <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
-                    <div><dt class="text-white/60">Departure</dt><dd class="font-semibold">{{ flight.departure_date_label }}</dd></div>
-                    <div><dt class="text-white/60">Return</dt><dd class="font-semibold">{{ flight.arrival_date_label }}</dd></div>
-                    <div><dt class="text-white/60">Time</dt><dd class="font-semibold">{{ flight.departure_time }} – {{ flight.arrival_time }}</dd></div>
-                    <div><dt class="text-white/60">Bag · Meal</dt><dd class="font-semibold">{{ flight.baggage }} · {{ flight.meal ? 'Yes' : 'No' }}</dd></div>
-                </dl>
+                <p class="flex items-center gap-2 text-xs text-white/80">
+                    <span v-if="flight.group_no" class="rounded-full bg-white/10 px-2.5 py-1 font-semibold">{{ flight.group_no }}</span>
+                    <span v-if="flight.trip_days" class="rounded-full bg-tertiary px-2.5 py-1 font-semibold text-secondary-900">{{ flight.trip_days }} days</span>
+                </p>
             </div>
+            <FlightLegs :legs="flight.legs" dark class="px-5 pb-5 sm:px-6" />
         </section>
 
         <div v-if="form.errors.seats || form.errors.flight || form.errors.status" class="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -260,7 +260,7 @@ const cellBad = 'border-rose-300 focus:border-rose-400 focus:ring-rose-100';
         <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 pt-5 sm:px-6">
                 <h3 class="flex items-center gap-2 font-semibold"><IdentificationIcon class="size-5 text-tertiary-600" /> Passenger details</h3>
-                <p class="text-xs text-slate-500">Names exactly as in the passport. Passport must be valid after {{ flight.arrival_date_label }}.</p>
+                <p class="text-xs text-slate-500">Names exactly as in the passport. Passport must be valid after {{ flight.last_travel_date_label }}.</p>
             </div>
             <p v-if="form.errors.passengers" class="mx-5 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 sm:mx-6">{{ form.errors.passengers }}</p>
 

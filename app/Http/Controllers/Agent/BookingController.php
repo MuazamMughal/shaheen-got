@@ -114,7 +114,7 @@ class BookingController extends Controller
 
     private function form(Flight $flight, ?Booking $booking): Response
     {
-        $flight->load(['sector:id,name,trip_type', 'category:id,name,slug', 'airline:id,name,iata_code,logo', 'baggageType:id,label']);
+        $flight->load(['sector:id,name,origin,destination,trip_type', 'category:id,name,slug', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label']);
 
         return Inertia::render('Agent/Bookings/Form', [
             'flight' => [

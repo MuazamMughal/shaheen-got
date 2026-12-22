@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { MagnifyingGlassIcon, EyeIcon, PencilSquareIcon, XCircleIcon, ArrowDownTrayIcon, PlusIcon } from '@heroicons/vue/24/outline';
+import { MagnifyingGlassIcon, EyeIcon, PencilSquareIcon, XCircleIcon, DocumentTextIcon, PlusIcon } from '@heroicons/vue/24/outline';
 import AgentLayout from '@/Layouts/AgentLayout.vue';
 import Input from '@/Components/ui/Input.vue';
 import Select from '@/Components/ui/Select.vue';
@@ -121,7 +121,8 @@ const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-s
                     <WhatsAppButton v-if="row.status === 'pending'" :number="adminWhatsapp" :text="waText(row)" size="icon" label="Send payment proof on WhatsApp" />
                     <RowActions :label="`Actions for ${row.booking_no}`">
                         <Link :href="route('agent.bookings.show', row.id)" role="menuitem" :class="item"><EyeIcon class="size-4" /> View</Link>
-                        <a :href="route('agent.bookings.pdf', row.id)" role="menuitem" :class="item"><ArrowDownTrayIcon class="size-4" /> Export PDF</a>
+                        <a :href="route('agent.bookings.pdf', row.id)" target="_blank" rel="noopener" role="menuitem" :class="item"><DocumentTextIcon class="size-4" /> PDF with fare</a>
+                        <a :href="route('agent.bookings.pdf', { booking: row.id, fare: 0 })" target="_blank" rel="noopener" role="menuitem" :class="item"><DocumentTextIcon class="size-4" /> PDF without fare</a>
                         <template v-if="row.status === 'pending'">
                             <Link :href="route('agent.bookings.edit', row.id)" role="menuitem" :class="item"><PencilSquareIcon class="size-4" /> Edit</Link>
                             <button type="button" role="menuitem" :class="[item, '!text-rose-600']" @click="cancelling = row"><XCircleIcon class="size-4" /> Cancel booking</button>

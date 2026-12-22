@@ -17,7 +17,7 @@ trait RendersBookings
         return [
             'agent.agency',
             'leadPassenger',
-            'flight' => fn ($q) => $q->with(['sector:id,name', 'category:id,name', 'airline:id,name,iata_code,logo', 'baggageType:id,label']),
+            'flight' => fn ($q) => $q->with(['sector:id,name,origin,destination', 'category:id,name', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label']),
         ];
     }
 
@@ -32,7 +32,7 @@ trait RendersBookings
                     ->where('booking_no', 'like', "%{$s}%")
                     ->orWhere('booker_name', 'like', "%{$s}%")
                     ->orWhereHas('passengers', fn ($q) => $q->where('given_name', 'like', "%{$s}%")->orWhere('surname', 'like', "%{$s}%")->orWhere('passport_no', 'like', "%{$s}%"))
-                    ->orWhereHas('flight', fn ($q) => $q->where('pnr', 'like', "%{$s}%")->orWhere('flight_code', 'like', "%{$s}%"))
+                    ->orWhereHas('flight', fn ($q) => $q->where('pnr', 'like', "%{$s}%")->orWhere('flight_code', 'like', "%{$s}%")->orWhere('return_flight_code', 'like', "%{$s}%"))
                     ->orWhereHas('agent.agency', fn ($q) => $q->where('agency_name', 'like', "%{$s}%")));
             })
             ->when($request->query('sector'), fn ($q, $v) => $q->whereHas('flight', fn ($q) => $q->where('sector_id', $v)))
@@ -61,7 +61,7 @@ trait RendersBookings
             $toAdmin ? 'Assalam o Alaikum, payment for my booking:' : 'Assalam o Alaikum, regarding your booking:',
             "Booking: {$booking->booking_no}",
             'Sector: '.($f->sector?->name ?? ''),
-            "Flight: {$f->flight_code} · {$f->departure_date->format('d-m-Y')}",
+            "Flight: {$f->flightCodes()} · {$f->departure_date->format('d-m-Y')}".($f->isReturn() ? ' → '.$f->return_departure_date->format('d-m-Y')." ({$f->tripDays()} days)" : ''),
             'Passengers: '.$booking->totalPax().' ('.$booking->adults.' adult'.($booking->children ? ", {$booking->children} child" : '').($booking->infants ? ", {$booking->infants} infant" : '').')',
             'Lead: '.($booking->leadPassenger?->fullName() ?? $booking->booker_name),
         ];
@@ -75,18 +75,25 @@ trait RendersBookings
         return implode("\n", $lines);
     }
 
+    /**
+     * The ticket PDF. `?fare=0` downloads it without any prices (for handing to
+     * the passenger); people who may not see prices always get that version.
+     */
     protected function voucherPdf(Booking $booking, Request $request): Response
     {
         $user = $request->user();
+        $withFare = $user->canViewPrices() && $this->textQuery($request, 'fare') !== '0';
+
         $pdf = app(BookingVoucher::class)->render(
             $booking,
-            showPrices: (bool) $user->canViewPrices(),
+            showPrices: $withFare,
             showPnr: BookingVoucher::pnrVisible($booking, $user->isAdminSide()),
         );
+        $name = $booking->booking_no.($withFare ? '' : '-without-fare').'.pdf';
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$booking->booking_no.'.pdf"',
+            'Content-Disposition' => 'inline; filename="'.$name.'"',
         ]);
     }
 }

@@ -37,7 +37,8 @@ class BookingResource extends JsonResource
             ]),
             'flight' => $flight ? [
                 'id' => $flight->id,
-                'flight_code' => $flight->flight_code,
+                'group_no' => $flight->group_no,
+                'flight_code' => $flight->flightCodes(), // "SV801 / SV800" on return trips
                 'departure_date' => $flight->departure_date->toDateString(),
                 'departure_date_label' => $flight->departure_date->format('d-m-Y'),
                 'arrival_date_label' => $flight->arrival_date->format('d-m-Y'),
@@ -45,6 +46,10 @@ class BookingResource extends JsonResource
                 'arrival_time' => substr((string) $flight->arrival_time, 0, 5),
                 'meal' => $flight->meal,
                 'baggage' => $flight->relationLoaded('baggageType') ? $flight->baggageType?->label : null,
+                'is_return' => $flight->isReturn(),
+                'trip_days' => $flight->tripDays(),
+                'last_travel_date' => $flight->lastTravelDate()->toDateString(),
+                'legs' => $flight->legs(),
                 'sector' => $flight->relationLoaded('sector') ? $flight->sector?->name : null,
                 'category' => $flight->relationLoaded('category') ? $flight->category?->name : null,
                 'airline' => $flight->relationLoaded('airline') ? $flight->airline?->only('name', 'iata_code', 'logo_url') : null,

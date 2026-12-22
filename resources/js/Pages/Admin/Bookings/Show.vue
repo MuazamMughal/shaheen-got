@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import {
-    ArrowLeftIcon, ArrowDownTrayIcon, PencilSquareIcon, BanknotesIcon, CheckCircleIcon, XCircleIcon, NoSymbolIcon,
+    ArrowLeftIcon, DocumentTextIcon, PencilSquareIcon, BanknotesIcon, CheckCircleIcon, XCircleIcon, NoSymbolIcon,
     TrashIcon, ExclamationTriangleIcon, BuildingOffice2Icon, QueueListIcon, LockClosedIcon,
 } from '@heroicons/vue/24/outline';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
@@ -14,6 +14,7 @@ import BookingTimeline from '@/Components/bookings/BookingTimeline.vue';
 import BookingActionDialog from '@/Components/bookings/BookingActionDialog.vue';
 import WhatsAppButton from '@/Components/WhatsAppButton.vue';
 import { formatPKR } from '@/Composables/useMoney';
+import { usePermissions } from '@/Composables/usePermissions';
 
 const props = defineProps({
     booking: { type: Object, required: true },
@@ -22,6 +23,7 @@ const props = defineProps({
     can: { type: Object, required: true },
 });
 
+const { canViewPrices } = usePermissions();
 const action = ref(null);
 const act = (type) => (action.value = { type, booking: props.booking });
 
@@ -116,7 +118,10 @@ function destroy() {
                     <BookingTimeline :logs="booking.logs" />
 
                     <div class="grid gap-2">
-                        <Button v-if="can.export" variant="secondary" as="a" :href="route('admin.bookings.pdf', booking.id)"><ArrowDownTrayIcon class="size-4" /> Export PDF</Button>
+                        <template v-if="can.export">
+                            <Button v-if="canViewPrices()" variant="secondary" as="a" :href="route('admin.bookings.pdf', booking.id)" target="_blank" rel="noopener"><DocumentTextIcon class="size-4" /> PDF with fare</Button>
+                            <Button variant="secondary" as="a" :href="route('admin.bookings.pdf', { booking: booking.id, fare: 0 })" target="_blank" rel="noopener"><DocumentTextIcon class="size-4" /> PDF without fare</Button>
+                        </template>
                         <Button v-if="can.edit" variant="secondary" :href="route('admin.bookings.edit', booking.id)"><PencilSquareIcon class="size-4" /> Edit details</Button>
                         <Button v-if="can.delete" variant="ghost" class="!text-rose-600" @click="deleting = true"><TrashIcon class="size-4" /> Delete booking</Button>
                     </div>

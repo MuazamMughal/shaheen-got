@@ -31,6 +31,8 @@ class SettingsService
         'contact.address' => null,
         'notifications.admin_emails' => '[]',   // JSON list; extra addresses for admin notifications
         'flights.low_seat_threshold' => '5',    // admins alerted at or below this many seats
+        // Printed under "Terms & conditions" on the ticket PDF, one per line.
+        'voucher.terms' => "Passengers should report at the check-in counter at least 4 hours before the flight.\nTickets are non-refundable and non-changeable.",
     ];
 
     /** @var array<string, string|null>|null */
@@ -117,6 +119,12 @@ class SettingsService
         $emails = json_decode((string) $this->get('notifications.admin_emails', '[]'), true);
 
         return is_array($emails) ? array_values(array_filter($emails, 'is_string')) : [];
+    }
+
+    /** @return list<string> Ticket terms, one per line, blanks removed. */
+    public function voucherTerms(): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $this->get('voucher.terms', '')))));
     }
 
     public function lowSeatThreshold(): int

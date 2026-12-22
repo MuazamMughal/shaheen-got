@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\TripType;
 use App\Models\Flight;
 use App\Models\Sector;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Validator;
 
 class FlightRequest extends FormRequest
 {
@@ -22,10 +24,30 @@ class FlightRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $code = fn ($v) => $v === null || $v === '' ? null : mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) $v)));
+
         $this->merge([
-            'flight_code' => mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) $this->flight_code))),
+            'flight_code' => $code($this->flight_code) ?? '',
+            'return_flight_code' => $code($this->return_flight_code),
             'pnr' => $this->pnr ? mb_strtoupper(trim($this->pnr)) : null,
         ]);
+
+        // One-way flights have no return leg: drop whatever the form sent.
+        if (! $this->isReturnSector()) {
+            $this->merge(array_fill_keys(self::RETURN_FIELDS, null));
+        }
+    }
+
+    private const RETURN_FIELDS = [
+        'return_flight_code', 'return_departure_date', 'return_departure_time',
+        'return_arrival_date', 'return_arrival_time', 'return_baggage_type_id', 'return_meal',
+    ];
+
+    private function isReturnSector(): bool
+    {
+        $sectorId = $this->input('sector_id');
+
+        return is_scalar($sectorId) && Sector::whereKey($sectorId)->value('trip_type') === TripType::Return;
     }
 
     public function rules(): array
@@ -51,7 +73,45 @@ class FlightRequest extends FormRequest
             'total_seats' => ['required', 'integer', 'min:'.max(1, (int) $flight?->seats_confirmed), 'max:1000'],
             'pnr' => ['nullable', 'string', 'max:30'],
             'publish' => ['sometimes', 'boolean'],
+            ...$this->returnLegRules(),
         ];
+    }
+
+    /** The return leg is required for return sectors and must be empty otherwise. */
+    private function returnLegRules(): array
+    {
+        if (! $this->isReturnSector()) {
+            return array_fill_keys(self::RETURN_FIELDS, ['nullable']);
+        }
+
+        return [
+            'return_flight_code' => ['required', 'string', 'max:60'],
+            'return_departure_date' => ['required', 'date', 'after_or_equal:arrival_date'],
+            'return_departure_time' => ['required', 'date_format:H:i'],
+            'return_arrival_date' => ['required', 'date', 'after_or_equal:return_departure_date'],
+            'return_arrival_time' => ['required', 'date_format:H:i'],
+            'return_baggage_type_id' => ['required', $this->activeOrUnchanged('baggage_types', 'return_baggage_type_id')],
+            'return_meal' => ['required', 'boolean'],
+        ];
+    }
+
+    /** On a same-day leg the plane must land after it takes off. */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            $legs = [
+                ['departure_date', 'departure_time', 'arrival_date', 'arrival_time'],
+                ['return_departure_date', 'return_departure_time', 'return_arrival_date', 'return_arrival_time'],
+            ];
+            foreach ($legs as [$depDate, $depTime, $arrDate, $arrTime]) {
+                if ($validator->errors()->hasAny([$depDate, $depTime, $arrDate, $arrTime]) || ! $this->input($depDate)) {
+                    continue;
+                }
+                if ($this->input($depDate) === $this->input($arrDate) && $this->input($arrTime) <= $this->input($depTime)) {
+                    $validator->errors()->add($arrTime, 'Arrival time must be after the departure time on the same day. For an overnight flight, set the next day as the arrival date.');
+                }
+            }
+        }];
     }
 
     public function messages(): array
@@ -59,6 +119,8 @@ class FlightRequest extends FormRequest
         return [
             'departure_date.after_or_equal' => 'Departure date cannot be in the past.',
             'arrival_date.after_or_equal' => 'Arrival date must be on or after the departure date.',
+            'return_departure_date.after_or_equal' => 'The return flight cannot leave before the outbound flight arrives.',
+            'return_arrival_date.after_or_equal' => 'Return arrival date must be on or after the return departure date.',
             'total_seats.min' => 'Quantity cannot be less than :min (seats already confirmed).',
             '*.prohibited' => 'You do not have permission to set prices.',
         ];
@@ -69,6 +131,10 @@ class FlightRequest extends FormRequest
         return [
             'category_id' => 'main category', 'sector_id' => 'sub category', 'airline_id' => 'airline',
             'baggage_type_id' => 'bag type', 'total_seats' => 'quantity available',
+            'return_flight_code' => 'return flight code', 'return_departure_date' => 'return departure date',
+            'return_departure_time' => 'return departure time', 'return_arrival_date' => 'return arrival date',
+            'return_arrival_time' => 'return arrival time', 'return_baggage_type_id' => 'return bag type',
+            'return_meal' => 'return meal',
         ];
     }
 

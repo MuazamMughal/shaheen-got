@@ -39,6 +39,7 @@ class SettingsController extends Controller
                 'contact_address' => $s['contact.address'],
                 'admin_emails' => $this->settings->adminEmails(),
                 'low_seat_threshold' => $this->settings->lowSeatThreshold(),
+                'voucher_terms' => $s['voucher.terms'],
             ],
             'files' => [
                 'logo' => $s['site.logo'] ? $public['site']['logo'] : null,
@@ -73,6 +74,7 @@ class SettingsController extends Controller
             'contact.address' => $v['contact_address'] ?? null,
             'notifications.admin_emails' => json_encode($v['admin_emails'] ?? []),
             'flights.low_seat_threshold' => (string) $v['low_seat_threshold'],
+            'voucher.terms' => $v['voucher_terms'] ?? null,
         ]);
 
         $changed = array_keys(array_filter($new, fn ($value, $key) => (string) ($before[$key] ?? '') !== (string) $value, ARRAY_FILTER_USE_BOTH));

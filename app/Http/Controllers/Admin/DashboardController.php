@@ -46,7 +46,7 @@ class DashboardController extends Controller
                         'id' => $f->id,
                         'sector' => $f->sector?->name,
                         'airline' => $f->airline?->name,
-                        'flight_code' => $f->flight_code,
+                        'flight_code' => $f->flightCodes(),
                         'departure' => $f->departure_date->format('d M Y'),
                         'seats_available' => $f->seats_available,
                         'seats_pending' => $f->seats_pending,
@@ -55,7 +55,7 @@ class DashboardController extends Controller
                 : [],
             'recentBookings' => $request->user()->can('bookings.view')
                 ? BookingResource::collection(
-                    Booking::with(['agent.agency', 'leadPassenger', 'flight.sector:id,name'])->latest('id')->limit(8)->get()
+                    Booking::with(['agent.agency', 'leadPassenger', 'flight.sector:id,name,origin,destination'])->latest('id')->limit(8)->get()
                 )->resolve($request)
                 : [],
         ]);

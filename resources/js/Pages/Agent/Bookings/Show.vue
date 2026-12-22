@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { ArrowLeftIcon, ArrowDownTrayIcon, PencilSquareIcon, XCircleIcon, CheckCircleIcon, ClockIcon, BanknotesIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { ArrowLeftIcon, DocumentTextIcon, PencilSquareIcon, XCircleIcon, CheckCircleIcon, ClockIcon, BanknotesIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import AgentLayout from '@/Layouts/AgentLayout.vue';
 import Button from '@/Components/ui/Button.vue';
 import ConfirmDialog from '@/Components/ui/ConfirmDialog.vue';
@@ -50,7 +50,8 @@ function cancel() {
                     <p class="mt-1 text-sm text-slate-500">Booked {{ booking.created_at_time }}</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <Button variant="secondary" :href="route('agent.bookings.pdf', booking.id)" as="a"><ArrowDownTrayIcon class="size-4" /> PDF</Button>
+                    <Button variant="secondary" :href="route('agent.bookings.pdf', booking.id)" target="_blank" rel="noopener" as="a"><DocumentTextIcon class="size-4" /> PDF with fare</Button>
+                    <Button variant="secondary" :href="route('agent.bookings.pdf', { booking: booking.id, fare: 0 })" target="_blank" rel="noopener" as="a"><DocumentTextIcon class="size-4" /> PDF without fare</Button>
                     <Button v-if="can.edit" variant="secondary" :href="route('agent.bookings.edit', booking.id)"><PencilSquareIcon class="size-4" /> Edit</Button>
                     <Button v-if="can.cancel" variant="secondary" class="!text-rose-600" @click="cancelling = true"><XCircleIcon class="size-4" /> Cancel</Button>
                 </div>

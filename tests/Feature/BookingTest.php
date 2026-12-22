@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\Flight;
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\BookingVoucher;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,8 @@ class BookingTest extends TestCase
         $this->agent = User::factory()->withAgency()->create();
         $this->flight = Flight::factory()->live()->create([
             'total_seats' => 5, 'adult_price' => 185000, 'child_price' => 175000, 'infant_price' => 35000,
-            'departure_date' => today()->addDays(20), 'arrival_date' => today()->addDays(40), 'pnr' => 'SECRET9',
+            'departure_date' => today()->addDays(20), 'arrival_date' => today()->addDays(20), 'pnr' => 'SECRET9',
+            'return_departure_date' => today()->addDays(40), 'return_arrival_date' => today()->addDays(40),
         ]);
     }
 
@@ -100,7 +102,7 @@ class BookingTest extends TestCase
         $this->book($this->payload(2, overrides: ['passengers' => [$this->pax('adult')]]))->assertSessionHasErrors('passengers');
         // More infants than adults
         $this->book($this->payload(1, 0, 2))->assertSessionHasErrors('infants');
-        // Child too old, wrong title, passport expiring before return
+        // Child too old, wrong title, passport expiring before the return flight lands (outbound lands day 20, return day 40)
         $p = $this->payload(1, 1);
         $p['passengers'][1]['dob'] = '2000-01-01';
         $p['passengers'][0]['title'] = 'Mstr';
@@ -247,6 +249,32 @@ class BookingTest extends TestCase
         $this->actingAs($this->agent)->get("/agent/bookings/{$booking->id}/pdf")
             ->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($this->admin)->get("/admin/bookings/{$booking->id}/pdf")->assertOk();
+
+        // Without fare: a separate file name, and the ticket has no prices at all.
+        $this->actingAs($this->agent)->get("/agent/bookings/{$booking->id}/pdf?fare=0")
+            ->assertOk()->assertHeader('content-disposition', 'inline; filename="'.$booking->booking_no.'-without-fare.pdf"');
+
+        $voucher = app(BookingVoucher::class);
+        // Drop inline images first: base64 data can contain any letters.
+        $text = fn (bool $fare) => preg_replace('/data:[^"]+/', '', $voucher->html($booking, showPrices: $fare, showPnr: true));
+        [$with, $without] = [$text(true), $text(false)];
+        $this->assertStringContainsString('PKR', $with);
+        $this->assertStringNotContainsString('PKR', $without);
+        $this->assertStringNotContainsString('Fare', $without);
+        foreach ([$with, $without] as $html) {
+            $this->assertStringContainsString($this->flight->group_no, $html);
+            $this->assertStringContainsString('Flight - 2', $html); // return leg
+            $this->assertStringContainsString('TERMS &amp; CONDITIONS', $html);
+        }
+    }
+
+    public function test_staff_without_prices_only_get_the_pdf_without_fare(): void
+    {
+        $booking = Booking::factory()->forFlight($this->flight)->forAgent($this->agent)->create();
+        $staff = $this->staffWith(['bookings.view', 'bookings.export']);
+
+        $this->actingAs($staff)->get("/admin/bookings/{$booking->id}/pdf")
+            ->assertOk()->assertHeader('content-disposition', 'inline; filename="'.$booking->booking_no.'-without-fare.pdf"');
     }
 
     public function test_only_closed_bookings_can_be_deleted_and_flights_with_bookings_are_kept(): void

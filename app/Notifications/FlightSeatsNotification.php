@@ -24,7 +24,7 @@ class FlightSeatsNotification extends BaseNotification
     protected function body(): string
     {
         $f = $this->flight;
-        $what = "{$f->flight_code} ({$f->airline?->name}) departing {$f->departure_date->format('d M Y')}";
+        $what = "{$f->flightCodes()} ({$f->airline?->name}) departing {$f->departure_date->format('d M Y')}";
 
         return $this->event === 'sold_out'
             ? "All {$f->total_seats} seats on {$what} are confirmed. It is no longer shown to agents. Reject any remaining open requests or add seats."

@@ -18,6 +18,7 @@ class AgentFlightResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'group_no' => $this->group_no,
             'sector_id' => $this->sector_id,
             'airline' => $this->airline->only('id', 'name', 'iata_code', 'logo_url'),
             'departure_date' => $this->departure_date->toDateString(),
@@ -25,11 +26,15 @@ class AgentFlightResource extends JsonResource
             'departure_date_label' => $this->departure_date->format('d - m - Y'),
             'arrival_date_label' => $this->arrival_date->format('d - m - Y'),
             'departure_day' => $this->departure_date->format('D'),
-            // "SV801 / SV800" → ["SV801", "SV800"] for the stacked display
-            'flight_codes' => array_values(array_filter(array_map('trim', preg_split('/[\/,]/', $this->flight_code)))),
+            'flight_codes' => array_values(array_filter([$this->flight_code, $this->return_flight_code])),
             'departure_time' => substr((string) $this->departure_time, 0, 5),
             'arrival_time' => substr((string) $this->arrival_time, 0, 5),
             'baggage' => $this->baggageType->label,
+            'is_return' => $this->isReturn(),
+            'trip_days' => $this->tripDays(),
+            'last_travel_date' => $this->lastTravelDate()->toDateString(),
+            'last_travel_date_label' => $this->lastTravelDate()->format('d-m-Y'),
+            'legs' => $this->legs(),
             'meal' => $this->meal,
             'fare_price' => $this->fare_price,
             'adult_price' => $this->adult_price,

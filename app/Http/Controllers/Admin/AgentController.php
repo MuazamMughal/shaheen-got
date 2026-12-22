@@ -55,7 +55,7 @@ class AgentController extends Controller
         $agent->load('agency', 'approver:id,name');
         $bookings = $request->user()->can('bookings.view')
             ? BookingResource::collection(Booking::where('agent_id', $agent->id)
-                ->with(['leadPassenger', 'flight.sector:id,name'])->latest('id')->limit(20)->get())->resolve($request)
+                ->with(['leadPassenger', 'flight.sector:id,name,origin,destination'])->latest('id')->limit(20)->get())->resolve($request)
             : [];
 
         return Inertia::render('Admin/Agents/Show', [

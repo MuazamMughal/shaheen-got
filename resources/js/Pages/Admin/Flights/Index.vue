@@ -70,6 +70,7 @@ const statusChips = computed(() => [
 ]);
 
 const columns = computed(() => [
+    { key: 'id', label: 'Group #', sortable: true },
     { key: 'departure_date', label: 'Date', sortable: true },
     { key: 'sector', label: 'Sector / Airline' },
     { key: 'flight_code', label: 'Flight', sortable: true, class: 'hidden xl:table-cell' },
@@ -118,7 +119,7 @@ const isPublished = (row) => ['live', 'sold_out'].includes(row.status);
         </div>
 
         <div class="mb-4 flex flex-col gap-3 sm:flex-row">
-            <Input v-model="filters.search" placeholder="Search flight code or PNR" aria-label="Search flights" class="flex-1 sm:max-w-sm">
+            <Input v-model="filters.search" placeholder="Search group #, flight number or PNR" aria-label="Search flights" class="flex-1 sm:max-w-sm">
                 <template #icon><MagnifyingGlassIcon class="size-5" /></template>
             </Input>
             <Button variant="secondary" :aria-expanded="showFilters" @click="showFilters = !showFilters">
@@ -148,10 +149,14 @@ const isPublished = (row) => ['live', 'sold_out'].includes(row.status);
             :columns="columns" :rows="flights" :sort="filters.sort ?? props.filters.sort ?? 'departure_date'" :direction="props.filters.direction ?? 'asc'"
             empty-title="No flights found" empty-description="Add a flight or change the filters."
         >
+            <template #cell-id="{ row }">
+                <span class="whitespace-nowrap rounded-lg bg-secondary-50 px-2 py-1 font-display text-xs font-bold text-secondary">{{ row.group_no }}</span>
+            </template>
             <template #cell-departure_date="{ row }">
                 <div class="whitespace-nowrap text-sm font-semibold text-slate-900">
                     <p>{{ row.departure_date_label }}</p>
-                    <p class="text-xs font-normal text-slate-500">{{ row.arrival_date_label }}</p>
+                    <p v-if="row.is_return" class="text-xs font-normal text-slate-500">{{ row.legs[1].departure_date_label }} · {{ row.trip_days }} days</p>
+                    <p v-else class="text-xs font-normal text-slate-500">One way</p>
                 </div>
             </template>
             <template #cell-sector="{ row }">
@@ -163,20 +168,21 @@ const isPublished = (row) => ['live', 'sold_out'].includes(row.status);
                     <div class="min-w-40 max-w-64 whitespace-normal">
                         <p class="text-sm font-semibold tracking-wide text-slate-900">{{ row.sector?.name }}</p>
                         <p class="text-xs text-slate-500">{{ row.airline?.name }} · {{ row.category?.name }}</p>
-                        <p class="text-xs text-slate-500 xl:hidden">{{ row.flight_code }} · {{ row.departure_time }}–{{ row.arrival_time }} · {{ row.seats_available }}/{{ row.total_seats }} seats left</p>
+                        <p class="text-xs text-slate-500 xl:hidden">{{ row.flight_codes }} · {{ row.departure_time }}–{{ row.arrival_time }} · {{ row.seats_available }}/{{ row.total_seats }} seats left</p>
                     </div>
                 </div>
             </template>
             <template #cell-flight_code="{ row }">
-                <p class="whitespace-nowrap font-medium text-slate-900">{{ row.flight_code }}</p>
+                <p v-for="leg in row.legs" :key="leg.label" class="whitespace-nowrap font-medium text-slate-900">{{ leg.flight_code }}</p>
                 <p v-if="row.pnr" class="text-xs text-slate-500">PNR {{ row.pnr }}</p>
             </template>
             <template #cell-time="{ row }">
-                <span class="whitespace-nowrap">{{ row.departure_time }} – {{ row.arrival_time }}</span>
+                <p v-for="leg in row.legs" :key="leg.label" class="whitespace-nowrap">{{ leg.departure_time }} – {{ leg.arrival_time }}</p>
             </template>
             <template #cell-bag="{ row }">
-                <p class="whitespace-nowrap">{{ row.baggage_type?.label }}</p>
-                <p :class="['text-xs font-bold', row.meal ? 'text-emerald-600' : 'text-rose-500']">Meal {{ row.meal ? 'YES' : 'NO' }}</p>
+                <p v-for="leg in row.legs" :key="leg.label" class="whitespace-nowrap">
+                    {{ leg.baggage }} · <span :class="['text-xs font-bold', leg.meal ? 'text-emerald-600' : 'text-rose-500']">Meal {{ leg.meal ? 'YES' : 'NO' }}</span>
+                </p>
             </template>
             <template #cell-fare_price="{ row }">
                 <span class="whitespace-nowrap font-display font-semibold text-secondary">{{ formatPKR(row.fare_price) }}</span>
@@ -228,7 +234,7 @@ const isPublished = (row) => ['live', 'sold_out'].includes(row.status);
 
         <ConfirmDialog
             :show="!!deleting" :loading="busy" title="Delete flight?" confirm-text="Delete flight"
-            :message="deleting ? `${deleting.sector?.name} on ${deleting.departure_date_label} (${deleting.flight_code}) will be removed from listings.` : ''"
+            :message="deleting ? `${deleting.sector?.name} on ${deleting.departure_date_label} (${deleting.flight_codes}) will be removed from listings.` : ''"
             @close="deleting = null" @confirm="destroy"
         />
     </AdminLayout>

@@ -39,7 +39,7 @@ class GroupController extends Controller
         $flights = Flight::bookable()
             ->where('category_id', $category->id)
             ->whereHas('sector', fn ($q) => $q->where('is_active', true))
-            ->with(['airline:id,name,iata_code,logo', 'baggageType:id,label'])
+            ->with(['sector:id,origin,destination', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label'])
             ->orderBy('departure_date')
             ->orderBy('departure_time')
             ->get();

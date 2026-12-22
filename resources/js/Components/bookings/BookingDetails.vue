@@ -1,7 +1,8 @@
 <script setup>
 /** Read-only booking body shared by agent and admin detail pages. */
-import { PaperAirplaneIcon, ClockIcon } from '@heroicons/vue/24/outline';
+import { PaperAirplaneIcon } from '@heroicons/vue/24/outline';
 import { formatPKR } from '@/Composables/useMoney';
+import FlightLegs from '@/Components/flights/FlightLegs.vue';
 
 const props = defineProps({ booking: { type: Object, required: true } });
 const fmt = (d) => (d ? d.split('-').reverse().join('-') : '—');
@@ -25,13 +26,10 @@ const hasPrices = () => props.booking.total_price !== undefined;
                     <p class="font-display text-lg font-bold text-tertiary">{{ booking.flight.pnr || (booking.status === 'confirmed' ? '—' : 'After confirmation') }}</p>
                 </div>
             </div>
-            <dl class="grid grid-cols-2 gap-px bg-slate-100 text-sm sm:grid-cols-4">
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Flight</dt><dd class="font-semibold text-slate-900">{{ booking.flight.flight_code }}</dd></div>
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Departure</dt><dd class="font-semibold text-slate-900">{{ booking.flight.departure_date_label }}</dd></div>
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Return</dt><dd class="font-semibold text-slate-900">{{ booking.flight.arrival_date_label }}</dd></div>
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Time</dt><dd class="flex items-center gap-1 font-semibold text-slate-900"><ClockIcon class="size-4 text-slate-400" />{{ booking.flight.departure_time }} – {{ booking.flight.arrival_time }}</dd></div>
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Baggage</dt><dd class="font-semibold text-slate-900">{{ booking.flight.baggage }}</dd></div>
-                <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Meal</dt><dd :class="['font-bold', booking.flight.meal ? 'text-emerald-600' : 'text-rose-600']">{{ booking.flight.meal ? 'YES' : 'NO' }}</dd></div>
+            <FlightLegs :legs="booking.flight.legs" class="px-5 pt-4" />
+            <dl class="mt-4 grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 text-sm sm:grid-cols-4">
+                <div v-if="booking.flight.trip_days" class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Trip</dt><dd class="font-semibold text-slate-900">{{ booking.flight.trip_days }} days</dd></div>
+                <div v-if="booking.flight.group_no" class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Group #</dt><dd class="font-semibold text-slate-900">{{ booking.flight.group_no }}</dd></div>
                 <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Booker</dt><dd class="font-semibold text-slate-900">{{ booking.booker_name }}</dd></div>
                 <div class="bg-white px-5 py-3"><dt class="text-xs text-slate-500">Booker phone</dt><dd class="font-semibold text-slate-900">{{ booking.booker_phone }}</dd></div>
             </dl>

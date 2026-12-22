@@ -18,7 +18,7 @@ use Inertia\Response;
 
 class FlightController extends Controller
 {
-    private const SORTABLE = ['departure_date', 'flight_code', 'total_seats', 'status', 'created_at'];
+    private const SORTABLE = ['id', 'departure_date', 'flight_code', 'total_seats', 'status', 'created_at'];
 
     public function index(Request $request): Response
     {
@@ -27,7 +27,7 @@ class FlightController extends Controller
         $direction = ($filters['direction'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
 
         $flights = Flight::query()
-            ->with(['category:id,name', 'sector:id,name,trip_type', 'airline:id,name,iata_code,logo', 'baggageType:id,label'])
+            ->with(['category:id,name', 'sector:id,name,origin,destination,trip_type', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label'])
             ->withPendingSeats()
             ->when($filters['category'] ?? null, fn ($q, $v) => $q->where('category_id', $v))
             ->when($filters['sector'] ?? null, fn ($q, $v) => $q->where('sector_id', $v))
@@ -36,7 +36,8 @@ class FlightController extends Controller
             ->when($filters['from'] ?? null, fn ($q, $v) => $q->whereDate('departure_date', '>=', $v))
             ->when($filters['to'] ?? null, fn ($q, $v) => $q->whereDate('departure_date', '<=', $v))
             ->when($this->textQuery($request, 'search'), fn ($q, $v) => $q->where(fn ($q) => $q
-                ->where('flight_code', 'like', "%{$v}%")->orWhere('pnr', 'like', "%{$v}%")))
+                ->where('flight_code', 'like', "%{$v}%")->orWhere('return_flight_code', 'like', "%{$v}%")->orWhere('pnr', 'like', "%{$v}%")
+                ->orWhere('group_no', 'like', "%{$v}%")))
             // Past flights are hidden by default to keep the list focused.
             ->when(! ($filters['past'] ?? false) && empty($filters['from']), fn ($q) => $q->upcoming())
             ->orderBy($sort, $direction)
@@ -69,7 +70,8 @@ class FlightController extends Controller
         abort_unless($request->user()->canViewPrices(), 403, 'Creating flights requires permission to view prices.');
 
         $copy = (new FlightResource($flight))->resolve($request);
-        $copy = [...$copy, 'id' => null, 'departure_date' => '', 'arrival_date' => '', 'pnr' => '', 'seats_confirmed' => 0];
+        $copy = [...$copy, 'id' => null, 'group_no' => null, 'departure_date' => '', 'arrival_date' => '', 'return_departure_date' => '',
+            'return_arrival_date' => '', 'pnr' => '', 'seats_confirmed' => 0];
 
         return $this->form($copy, $flight);
     }
@@ -91,7 +93,7 @@ class FlightController extends Controller
 
     public function edit(Flight $flight): Response
     {
-        return $this->form((new FlightResource($flight->load('category', 'sector', 'airline', 'baggageType')))->resolve(request()), $flight);
+        return $this->form((new FlightResource($flight->load('category', 'sector', 'airline', 'baggageType', 'returnBaggageType')))->resolve(request()), $flight);
     }
 
     public function update(FlightRequest $request, Flight $flight): RedirectResponse
@@ -156,7 +158,7 @@ class FlightController extends Controller
                 'airlines' => Airline::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $include('airline_id')))
                     ->orderBy('name')->get(['id', 'name', 'iata_code'])
                     ->map(fn ($a) => ['value' => $a->id, 'label' => $a->name.($a->iata_code ? " ({$a->iata_code})" : ''), 'iata' => $a->iata_code]),
-                'baggageTypes' => BaggageType::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $include('baggage_type_id')))
+                'baggageTypes' => BaggageType::where(fn ($q) => $q->where('is_active', true)->whereIn('id', [$include('baggage_type_id'), $include('return_baggage_type_id')], 'or'))
                     ->ordered()->get(['id', 'label'])->map(fn ($b) => ['value' => $b->id, 'label' => $b->label]),
             ],
         ]);

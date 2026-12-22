@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Services\BookingVoucher;
 use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Carbon;
 
 /**
  * Booking events: created | payment_approved | confirmed | rejected | cancelled.
@@ -40,7 +41,7 @@ class BookingNotification extends BaseNotification
     {
         $b = $this->booking;
         $f = $b->flight;
-        $trip = ($f->sector?->name ?? 'your group').' on '.$f->departure_date->format('d M Y').' ('.$f->flight_code.')';
+        $trip = ($f->sector?->name ?? 'your group').' on '.$f->departure_date->format('d M Y').' ('.$f->flightCodes().')';
 
         return match ([$this->event, $this->audience]) {
             ['created', 'admin'] => "{$b->totalPax()} passenger(s) requested on {$trip}. Approve the payment once received, then confirm the seats.",
@@ -68,9 +69,17 @@ class BookingNotification extends BaseNotification
             "| Booking | **{$b->booking_no}** |",
             '| Sector | '.($f->sector?->name ?? '').' |',
             '| Airline | '.($f->airline?->name ?? '').' |',
-            "| Flight | {$f->flight_code} |",
-            '| Departure | '.$f->departure_date->format('d M Y').' · '.substr((string) $f->departure_time, 0, 5).' |',
-            '| Return | '.$f->arrival_date->format('d M Y').' · '.substr((string) $f->arrival_time, 0, 5).' |',
+        ];
+        $when = fn (string $date, ?string $time) => Carbon::parse($date)->format('d M Y').' · '.$time;
+        foreach ($f->legs() as $leg) {
+            $rows[] = "| {$leg['label']} | **{$leg['flight_code']}** · ".$when($leg['departure_date'], $leg['departure_time'])
+                .' → '.$when($leg['arrival_date'], $leg['arrival_time'])." · Bag: {$leg['baggage']} · Meal: ".($leg['meal'] ? 'Yes' : 'No').' |';
+        }
+        if ($f->isReturn()) {
+            $rows[] = "| Trip | {$f->tripDays()} days |";
+        }
+        $rows = [
+            ...$rows,
             '| Passengers | '.$b->totalPax().' (lead: '.($b->leadPassenger?->fullName() ?? $b->booker_name).') |',
         ];
         if ($this->audience === 'admin') {

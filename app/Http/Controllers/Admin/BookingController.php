@@ -67,15 +67,16 @@ class BookingController extends Controller
     public function edit(Request $request, Booking $booking): Response
     {
         $this->authorizeEdit($request, $booking);
-        $booking->load(['passengers', 'flight' => fn ($q) => $q->with(['sector:id,name', 'category:id,name,slug', 'airline:id,name,iata_code,logo', 'baggageType:id,label'])]);
+        $booking->load(['passengers', 'flight' => fn ($q) => $q->with(['sector:id,name,origin,destination', 'category:id,name,slug', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label'])]);
         $flight = $booking->flight;
 
         return Inertia::render('Admin/Bookings/Edit', [
             'flight' => [
                 'id' => $flight->id,
+                'group_no' => $flight->group_no,
                 'sector' => $flight->sector->name,
                 'airline' => $flight->airline->only('name', 'logo_url'),
-                'flight_codes' => array_map('trim', explode('/', $flight->flight_code)),
+                'flight_codes' => array_values(array_filter([$flight->flight_code, $flight->return_flight_code])),
                 'departure_date_label' => $flight->departure_date->format('d - m - Y'),
                 'arrival_date_label' => $flight->arrival_date->format('d - m - Y'),
                 'departure_date' => $flight->departure_date->toDateString(),
@@ -84,6 +85,11 @@ class BookingController extends Controller
                 'arrival_time' => substr((string) $flight->arrival_time, 0, 5),
                 'baggage' => $flight->baggageType->label,
                 'meal' => $flight->meal,
+                'is_return' => $flight->isReturn(),
+                'trip_days' => $flight->tripDays(),
+                'last_travel_date' => $flight->lastTravelDate()->toDateString(),
+                'last_travel_date_label' => $flight->lastTravelDate()->format('d-m-Y'),
+                'legs' => $flight->legs(),
                 'seats_available' => $flight->seats_available,
                 ...($request->user()->canViewPrices() ? $booking->only('adult_price', 'child_price', 'infant_price') : []),
             ],
@@ -159,7 +165,7 @@ class BookingController extends Controller
     /** Per-flight view: all bookings competing for one group's seats. */
     public function flight(Request $request, Flight $flight): Response
     {
-        $flight->load(['category:id,name', 'sector:id,name,trip_type', 'airline:id,name,iata_code,logo', 'baggageType:id,label'])
+        $flight->load(['category:id,name', 'sector:id,name,origin,destination,trip_type', 'airline:id,name,iata_code,logo', 'baggageType:id,label', 'returnBaggageType:id,label'])
             ->loadSum(['bookings as seats_pending_adults' => fn ($q) => $q->open()], 'adults')
             ->loadSum(['bookings as seats_pending_children' => fn ($q) => $q->open()], 'children');
 
